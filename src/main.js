@@ -64,7 +64,7 @@ function viewTime(timestamp) {
 }
 
 function renderMode() {
-  const sampleView = source === 'Fictional sample';
+  const sampleView = source === 'Sample';
   const localReady = modelState === 'ready';
   const hasLocalResult = source === 'Local AI import';
   const label = hasLocalResult || (localReady && !sampleView && source !== 'Rules-only import')
@@ -75,14 +75,14 @@ function renderMode() {
     detail.textContent = modelStatus;
   } else if (sampleView) {
     detail.textContent = snapshot.entries.length
-      ? 'These prepared answers for a fictional thread came from the same base AI models.'
-      : 'The prepared answers for this fictional thread are unavailable.';
+      ? 'These prepared answers for an example thread came from the same base AI models.'
+      : 'The prepared answers for this example thread are unavailable.';
   } else if (source === 'Rules-only import') {
     detail.textContent = 'This batch used built-in checks and ready-made notes for common topics.';
   } else if (localReady) {
     detail.textContent = 'Local AI checks your comments and writes short notes on this device.';
   } else {
-    detail.textContent = 'See prepared answers for a fictional thread. Imports use built-in checks and ready-made notes.';
+    detail.textContent = 'See prepared answers for an example thread. Imports use built-in checks and ready-made notes.';
   }
   ui.importHelp.textContent = localReady
     ? 'Import your own comments now with local AI.'
@@ -106,7 +106,7 @@ function renderResults() {
   ui.replyCount.setAttribute('aria-label', `${restatements} restatements`);
   ui.incidentCount.textContent = records;
   ui.incidentCount.setAttribute('aria-label', `${records} records`);
-  const omitted = source === 'Fictional sample' && result?.missingSample > 0;
+  const omitted = source === 'Sample' && result?.missingSample > 0;
   ui.batch.toggleAttribute('data-result', Boolean(result));
   if (activeBatch) {
     ui.batch.textContent = activeBatch.message;
@@ -177,7 +177,7 @@ ui.sample.addEventListener('click', () => {
     return { comment, flags, rewrite };
   });
   reportStatus(ui.notice, '');
-  setResult({ ...routeResults(items, sampleCaptured), missingSample }, 'Fictional sample');
+  setResult({ ...routeResults(items, sampleCaptured), missingSample }, 'Sample');
 });
 
 function resetImport() {

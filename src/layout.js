@@ -18,7 +18,7 @@ export const layout = `
       <h1 id="hero-title">Keep the feedback.<br />Leave the rest unread.</h1>
       <p class="hero-lede">For young women who publish online. Turn a mixed comment thread into feedback you can reply to and a private record you can share with someone you trust.</p>
       <div class="actions">
-        <button class="button primary" id="load-sample">${icon('sparkles')} Load fictional sample</button>
+        <button class="button primary" id="load-sample">${icon('sparkles')} Load sample</button>
         <button class="button secondary" id="import" aria-describedby="import-help">${icon('upload')} Import comments</button>
       </div>
       <p class="import-help" id="import-help">Import your own comments now with built-in rules.</p>
@@ -54,7 +54,7 @@ export const layout = `
   <section class="mode" aria-label="Processing mode">
     <div class="mode-inner">
       <span class="mode-label" id="mode-label">${icon('flask')} Sample mode</span>
-      <p class="mode-description" id="mode-detail">See prepared answers for a fictional thread. Imports use built-in checks and ready-made notes.</p>
+      <p class="mode-description" id="mode-detail">See prepared answers for an example thread. Imports use built-in checks and ready-made notes.</p>
     </div>
     <div class="mode-action">
       <button class="text-button" id="enable-models" aria-describedby="ai-help">${icon('cpu')} Enable local AI</button>
@@ -93,7 +93,7 @@ export const layout = `
   <section class="about" id="about" aria-labelledby="about-title">
     <header><h2 id="about-title">How it works</h2><p>English-language prototype · Safety &amp; Accessibility</p></header>
     <div class="steps">
-      <div>${icon('file')} <h3>Import locally</h3><p>Use fictional examples, paste anonymized English comments, or open a CSV. Leave out personal and health information.</p></div>
+      <div>${icon('file')} <h3>Import locally</h3><p>Use examples, paste anonymized English comments, or open a CSV. Leave out personal and health information.</p></div>
       <div>${icon('cpu')} <h3>Classify and rewrite</h3><p>Toxic-BERT and rules flag possible incidents. Qwen rewrites useful feedback into short English notes. Models can miss context or make mistakes.</p></div>
       <div>${icon('lock')} <h3>Share by choice</h3><p>Draft and copy replies. Download a record on request. The app gives no safety guarantees or legal advice.</p></div>
     </div>

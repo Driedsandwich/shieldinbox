@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }, info) => {
   }, canLoad);
 });
 
-test('clear the fictional sample while flagged originals stay out of view', async ({ page }) => {
+test('clear the sample while flagged originals stay out of view', async ({ page }) => {
   const outside = [];
   const pageErrors = [];
   page.on('request', request => {
@@ -24,8 +24,8 @@ test('clear the fictional sample while flagged originals stay out of view', asyn
   await expect(page.getByText('Sample mode', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import comments' })).toHaveAccessibleDescription('Import your own comments now with built-in rules.');
   await expect(page.getByText('No comments yet')).toBeVisible();
-  await page.getByRole('button', { name: 'Load fictional sample' }).click();
-  await expect(page.locator('#batch-detail')).toHaveText('Fictional sample · 6 comments sorted · 4 in Reply inbox · 3 in Incident record · 1 comment in both');
+  await page.getByRole('button', { name: 'Load sample' }).click();
+  await expect(page.locator('#batch-detail')).toHaveText('Sample · 6 comments sorted · 4 in Reply inbox · 3 in Incident record · 1 comment in both');
   await expect(page.getByRole('heading', { name: 'Comment workspace' })).toBeFocused();
   await expect(page.getByText('Original in incident record')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Draft reply to C-02' })).toHaveText('Draft reply');
@@ -46,7 +46,7 @@ test('clear the fictional sample while flagged originals stay out of view', asyn
   await expect(page.getByText('No comments yet')).toBeVisible();
   await expect(page.getByText('No records yet')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await page.getByRole('button', { name: 'Load sample' }).click();
   await page.getByRole('button', { name: 'Draft reply to C-02' }).click();
   await expect(page.getByRole('textbox', { name: 'Your reply' })).toHaveValue('');
   expect(outside).toEqual([]);
@@ -55,7 +55,7 @@ test('clear the fictional sample while flagged originals stay out of view', asyn
 
 test('download metadata PDF and optionally include originals in local JSON', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await page.getByRole('button', { name: 'Load sample' }).click();
   await expect(page.getByText('Records clear when you close this tab.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download record' })).toHaveAccessibleDescription('Files save to this device. Only JSON can include original comments, if you choose.');
   await page.getByRole('button', { name: 'Download record' }).click();
@@ -133,9 +133,9 @@ test('relative files and mobile workspace work under a repository prefix', async
   expect(await instructions.text()).toContain('MCP stdio');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');
-  await expect(page.getByRole('button', { name: 'Load fictional sample' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load sample' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await page.getByRole('button', { name: 'Load sample' }).click();
   await expect(page.locator('#batch-detail')).toBeInViewport();
   await expect(page.getByRole('heading', { name: 'Incident record' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Reply inbox' })).toBeInViewport();
@@ -152,7 +152,7 @@ test('model loading keeps Sample mode available until canceled', async ({ page }
   await page.getByRole('button', { name: 'Enable local AI' }).click();
   await expect(page.locator('#mode-detail')).toContainText('Loading Toxic-BERT');
   await expect(page.getByText('Sample mode', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await page.getByRole('button', { name: 'Load sample' }).click();
   await expect(page.locator('#batch-detail')).toContainText('4 in Reply inbox · 3 in Incident record');
   await page.getByRole('button', { name: 'Clear session' }).click();
   await expect(page.getByRole('button', { name: 'Enable local AI' })).toBeEnabled();

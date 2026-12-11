@@ -116,12 +116,12 @@ test('review reasons distinguish rejected formats, safety checks and missing rew
 });
 
 test('report defaults to metadata, with explicit originals in JSON', () => {
-  const safe = makeReport(rules(), false, 'Fictional sample', captureTime);
+  const safe = makeReport(rules(), false, 'Sample', captureTime);
   assert.equal(safe.incidents.length, 3);
   assert.equal(safe.incidents[0].timestamp, '2025-04-08T14:03:00.000Z');
   assert.ok(!JSON.stringify(safe).includes(sample[3].text));
   assert.ok(!Object.hasOwn(safe.incidents[0], 'originalComment'));
-  assert.equal(makeReport(rules(), true, 'Fictional sample').incidents[0].originalComment, sample[3].text);
+  assert.equal(makeReport(rules(), true, 'Sample').incidents[0].originalComment, sample[3].text);
 });
 
 test('agent description and rules CLI share a deterministic contract', async () => {

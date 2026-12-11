@@ -2,7 +2,7 @@
 
 > A private comment workspace for young women who publish online. Safety & Accessibility.
 
-- [App](./): opens in Sample mode. Load the fictional batch to see CPU-generated restatements and a hidden-original incident record.
+- [App](./): opens in Sample mode. Load the sample batch to see CPU-generated restatements and a hidden-original incident record.
 - [Agent tool contract](./agent.json): JSON input and output schemas and local launch commands.
 - Obtain the source archive or checkout, run npm ci, then invoke node scripts/cli.mjs with local JSON on stdin or node scripts/mcp.mjs as a standard MCP stdio child process.
 - triage_comments takes 1–24 comments as strings or objects with text and an optional ISO 8601 timestamp with timezone. Supply anonymized English text and omit personal and health information.
