@@ -11,13 +11,16 @@ export function shouldRewrite(flags) {
 
 export function assessRewrite(response, scores) {
   const rewrite = readRewrite(response);
-  if (rewrite.text && modelFlags(scores).length) return { kind: null, text: null };
+  if (rewrite.text && modelFlags(scores).length) {
+    return { kind: null, text: null, reason: 'rewrite-classifier' };
+  }
   return rewrite;
 }
 
 export function routeResults(items, capturedAt) {
   const rewrites = [];
   const records = [];
+  const reviewReasons = {};
   for (const { comment, flags, rewrite } of items) {
     if (rewrite?.text) rewrites.push({
       id: comment.id,
@@ -27,7 +30,8 @@ export function routeResults(items, capturedAt) {
     });
     if (flags.length || !rewrite?.text) {
       records.push(record(comment, flags.length ? flags : ['review'], capturedAt));
+      if (!flags.length) reviewReasons[comment.id] = rewrite?.reason ?? 'unavailable';
     }
   }
-  return makeResult(rewrites, records, items.length);
+  return { ...makeResult(rewrites, records, items.length), reviewReasons };
 }

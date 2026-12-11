@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { sample } from '../src/sample-input.mjs';
 
 test.beforeEach(async ({ page }, info) => {
-  const canLoad = info.title.startsWith('model loading');
+  const canLoad = info.title.startsWith('model ');
   await page.addInitScript(enabled => {
     const gpu = enabled ? { requestAdapter: async () => ({ features: new Set(['shader-f16']) }) } : undefined;
     Object.defineProperty(navigator, 'gpu', { configurable: true, value: gpu });
@@ -22,15 +22,18 @@ test('clear the fictional sample while flagged originals stay out of view', asyn
   await expect(page.getByText('Comments stay on this device.')).toBeVisible();
   await expect(page.getByText('Free to use.', { exact: true })).toBeVisible();
   await expect(page.getByText('Sample mode', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import comments' })).toHaveAccessibleDescription('Import your own comments now with built-in rules.');
   await expect(page.getByText('No comments yet')).toBeVisible();
   await page.getByRole('button', { name: 'Load fictional sample' }).click();
-  await expect(page.locator('#batch-detail')).toHaveText('Fictional sample · 6 comments · 4 restated · 3 recorded');
+  await expect(page.locator('#batch-detail')).toHaveText('Fictional sample · 6 comments sorted · 4 in Reply inbox · 3 in Incident record · 1 comment in both');
+  await expect(page.getByRole('heading', { name: 'Comment workspace' })).toBeFocused();
   await expect(page.getByText('Original in incident record')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Draft reply to C-02' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft reply to C-02' })).toHaveText('Draft reply');
   await expect(page.getByText('Threat or intimidation', { exact: true })).toBeVisible();
   for (const comment of sample.slice(3)) await expect(page.locator('body')).not.toContainText(comment.text);
 
   await page.getByRole('button', { name: 'Draft reply to C-02' }).click();
+  await expect(page.getByRole('button', { name: 'Copy reply' })).toHaveAccessibleDescription('Copies to your clipboard only. Drafts clear when you close this tab.');
   await page.getByRole('textbox', { name: 'Your reply' }).fill('I will add a source note.');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: 'Copy reply' }).click();
@@ -53,7 +56,10 @@ test('clear the fictional sample while flagged originals stay out of view', asyn
 test('download metadata PDF and optionally include originals in local JSON', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await expect(page.getByText('Records clear when you close this tab.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download record' })).toHaveAccessibleDescription('Files save to this device. Only JSON can include original comments, if you choose.');
   await page.getByRole('button', { name: 'Download record' }).click();
+  await expect(page.locator('#export-hint')).toHaveText('Files save to this device. Both formats contain record details only.');
   const firstDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download JSON' }).click();
   const first = await firstDownload;
@@ -64,6 +70,7 @@ test('download metadata PDF and optionally include originals in local JSON', asy
 
   await page.getByRole('button', { name: 'Download record' }).click();
   await page.getByRole('checkbox').check();
+  await expect(page.locator('#export-hint')).toHaveText('Files save to this device. PDF contains record details only. JSON also includes original comments.');
   const secondDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download JSON' }).click();
   const second = await secondDownload;
@@ -88,7 +95,8 @@ test('use rules-only paste and CSV file imports, with explicit errors and sessio
   await page.goto('./');
   const open = () => page.getByRole('button', { name: 'Import comments' }).click();
   await open();
-  await expect(page.getByText('This batch will use rules only.', { exact: false })).toBeVisible();
+  await expect(page.getByText('This batch will use built-in checks and ready-made notes for common topics.')).toBeVisible();
+  await expect(page.getByText('Comments stay on this device and clear when you close this tab.')).toBeVisible();
   await page.getByRole('button', { name: 'Triage comments' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Provide 1–24 comments.' })).toBeVisible();
   const input = page.getByRole('textbox', { name: 'Paste one comment per line or add CSV text' });
@@ -100,7 +108,8 @@ test('use rules-only paste and CSV file imports, with explicit errors and sessio
   await expect(input).toHaveValue('');
   await expect(page.getByText('Pasted text ready. Its contents are hidden.')).toBeVisible();
   await page.getByRole('button', { name: 'Triage comments' }).click();
-  await expect(page.locator('#batch-detail')).toHaveText('Rules-only import · 2 comments · 1 restated · 1 recorded');
+  await expect(page.locator('#batch-detail')).toHaveText('Rules-only import · 2 comments sorted · 1 in Reply inbox · 1 in Incident record');
+  await expect(page.getByText('This comment fell outside the topics covered by the built-in rules.')).toBeVisible();
 
   await open();
   await page.getByLabel('Or open a CSV').setInputFiles({
@@ -110,7 +119,7 @@ test('use rules-only paste and CSV file imports, with explicit errors and sessio
   await expect(page.getByText('CSV ready. Its contents are hidden.')).toBeVisible();
   await expect(input).toHaveValue('');
   await page.getByRole('button', { name: 'Triage comments' }).click();
-  await expect(page.locator('#batch-detail')).toHaveText('Rules-only import · 1 comment · 1 restated · 0 recorded');
+  await expect(page.locator('#batch-detail')).toHaveText('Rules-only import · 1 comment sorted · 1 in Reply inbox · 0 in Incident record');
   await page.getByRole('button', { name: 'Clear session' }).click();
   await open();
   await expect(page.getByRole('textbox', { name: 'Paste one comment per line or add CSV text' })).toHaveValue('');
@@ -127,6 +136,7 @@ test('relative files and mobile workspace work under a repository prefix', async
   await expect(page.getByRole('button', { name: 'Load fictional sample' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await expect(page.locator('#batch-detail')).toBeInViewport();
   await expect(page.getByRole('heading', { name: 'Incident record' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Reply inbox' })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -138,12 +148,61 @@ test('model loading keeps Sample mode available until canceled', async ({ page }
     body: 'self.onmessage = () => {};',
   }));
   await page.goto('./');
+  await expect(page.getByRole('button', { name: 'Enable local AI' })).toHaveAccessibleDescription(/first use downloads about 1 GB of models/i);
   await page.getByRole('button', { name: 'Enable local AI' }).click();
   await expect(page.locator('#mode-detail')).toContainText('Loading Toxic-BERT');
   await expect(page.getByText('Sample mode', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Load fictional sample' }).click();
-  await expect(page.locator('#batch-detail')).toContainText('4 restated · 3 recorded');
+  await expect(page.locator('#batch-detail')).toContainText('4 in Reply inbox · 3 in Incident record');
   await page.getByRole('button', { name: 'Clear session' }).click();
   await expect(page.getByRole('button', { name: 'Enable local AI' })).toBeEnabled();
   await expect(page.getByText('No comments yet')).toBeVisible();
+});
+
+test('model results explain format rejections and second-check flags', async ({ page }) => {
+  const responses = [
+    'The route diagram was helpful.',
+    'The second chart uses ridership data. Could you provide the source for this information?',
+    'The sample size is insufficient; a larger group would likely alter the conclusion.',
+    'Could you add units to the vertical axis?',
+  ];
+  const probeComment = 'This chart seems to show a trend.';
+  const probeRewrite = 'The feedback notes a trend.';
+  const responseByComment = Object.fromEntries(responses.map((response, index) => [sample[index].text, response]));
+  responseByComment[probeComment] = probeRewrite;
+  await page.route('**/classifier-worker-*.js', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `self.onmessage = ({ data: { id, type, text } }) => {
+      const scores = text === ${JSON.stringify(probeRewrite)} ? [{ label: 'toxic', score: 0.56 }] : [];
+      self.postMessage({ id, value: type === 'load' ? true : scores });
+    };`,
+  }));
+  await page.route('**/webllm-worker-*.js', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `const responses = ${JSON.stringify(responseByComment)};
+    self.onmessage = ({ data: { id, type, text } }) => {
+      self.postMessage({ id, value: type === 'load' ? true : responses[text] });
+    };`,
+  }));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Enable local AI' }).click();
+  await expect(page.getByRole('button', { name: 'Local AI ready' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import comments' })).toHaveAccessibleDescription('Import your own comments now with local AI.');
+  const importText = async text => {
+    await page.getByRole('button', { name: 'Import comments' }).click();
+    await page.getByRole('textbox', { name: 'Paste one comment per line or add CSV text' }).fill(text);
+    await page.getByRole('button', { name: 'Triage comments' }).click();
+  };
+  await importText(sample.map(comment => comment.text).join('\n'));
+  await expect(page.locator('#batch-detail')).toHaveText('Local AI import · 6 comments sorted · 2 in Reply inbox · 5 in Incident record · 1 comment in both');
+  const incidents = page.locator('#incident-record').getByRole('listitem');
+  for (const id of ['C-02', 'C-03']) {
+    await expect(incidents.filter({ hasText: id })).toContainText('The AI’s restatement fell outside the one-sentence template for reply notes.');
+  }
+  for (const text of responses.slice(1, 3)) await expect(page.locator('body')).not.toContainText(text);
+
+  await importText(probeComment);
+  await expect(incidents).toHaveCount(1);
+  await expect(incidents.first()).toContainText('The AI’s second check flagged the restatement.');
+  await expect(page.locator('body')).not.toContainText(probeRewrite);
 });

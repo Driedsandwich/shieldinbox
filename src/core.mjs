@@ -92,14 +92,20 @@ const rewriteKinds = [
 
 export function readRewrite(value) {
   const output = typeof value === 'string' ? value.trim() : '';
-  if (output === 'NONE') return { kind: null, text: null, omitted: true };
+  if (!output) return { kind: null, text: null, omitted: false, reason: 'empty' };
+  if (output === 'NONE') return { kind: null, text: null, omitted: true, reason: 'no-feedback' };
   const text = output.replace(/^The feedback notes: ([A-Z])/u,
     (_, first) => 'The feedback notes that ' + first.toLowerCase());
   const match = rewriteKinds.find(([, pattern]) => pattern.test(text));
   if (!match || text.length > 220 || text.split(/\s+/u).length > 25
-    || !/^[\p{L}\p{N} ,’'–-]+[.?]$/u.test(text) || ruleFlags(text).length
-    || /(?:\b[A-Z][\w'-]+\b|\d{5,})/.test(text.slice(match[2], -1))) {
-    return { kind: null, text: null, omitted: false };
+    || !/^[\p{L}\p{N} ,’'–-]+[.?]$/u.test(text)) {
+    return { kind: null, text: null, omitted: false, reason: 'format' };
+  }
+  if (ruleFlags(text).length) {
+    return { kind: null, text: null, omitted: false, reason: 'rewrite-rules' };
+  }
+  if (/(?:\b[A-Z][\w'-]+\b|\d{5,})/.test(text.slice(match[2], -1))) {
+    return { kind: null, text: null, omitted: false, reason: 'possible-identifier' };
   }
   return { kind: match[0], text, omitted: false };
 }

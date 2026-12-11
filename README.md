@@ -6,17 +6,18 @@ Questions, fair criticism and encouragement often appear beside harassment in th
 
 ### Try it in 30 seconds
 
-1. Open the app and select **Load fictional sample**. The example is a fictional comment thread about an illustrated transit map.
-2. Find the data-source question or chart-axis suggestion in **Reply inbox**. Open **Reply** to draft and copy a response.
-3. Find the matching entry in **Incident record**. Download a metadata PDF or JSON for a trusted person or support service. Select the JSON checkbox only if you want to include the hidden originals. Choose **Clear session** to remove the batch and drafts from this tab.
+1. Select **Load fictional sample** to see a fictional thread about an illustrated transit map. The app moves to the workspace and shows six comments sorted, four in **Reply inbox**, three in **Incident record**, and one in both.
+2. Find the data-source question or chart-axis suggestion in **Reply inbox**. Select **Draft reply** to write a response. **Copy reply** puts the draft on your clipboard only.
+3. Open **Download record** for a local PDF or JSON with incident details. Choose **Include hidden originals** to add the original comments to the JSON file. The incident record, comments and drafts clear when you close the tab or choose **Clear session**. Downloaded files stay on your device.
 
 ### What the app does
 
 - **Classification** runs `Xenova/toxic-bert` (Unitary Toxic-BERT, int8, 110 MB of ONNX weights) in a Transformers.js WASM worker. Fixed rules add specific flags for threats, sexualized remarks and selected attack patterns. A suspected threat or sexualized remark goes straight to the incident record.
-- **Rewriting** runs `Qwen2.5-1.5B-Instruct-q4f16_1-MLC` in a WebLLM WebGPU worker. It turns a useful comment into one short English sentence. A format check and the local classifier screen that sentence before it appears. Failed or empty rewrites leave the original in the incident record for review.
+- **Rewriting** runs `Qwen2.5-1.5B-Instruct-q4f16_1-MLC` in a WebLLM WebGPU worker. It turns a useful comment into one short English sentence. Format and safety checks screen that sentence before it appears. **Needs review** gives the reason a restatement was unavailable, including when the format check or the second classification check stopped it.
 - **Model choice** — WebLLM 0.2.89 lists the selected 1.5B Qwen2.5 Instruct at 1,629.75 MB estimated VRAM at 4K (869 MB of weights). We use a 1,024-token context for short notes to reduce memory, and passed over Qwen2.5 0.5B (945 MB estimated VRAM) for the instruction-tuned 1.5B model’s extra capacity and Qwen3 0.6B (1,403 MB) for a direct instruction model without a reasoning trace. These are design choices and catalog estimates. [WebLLM built-in models](https://webllm.mlc.ai/models/)
-- **Sample mode** is visible before live models are ready and on browsers without compatible WebGPU. A click replays included CPU outputs from the same base checkpoints, stored separately from the fictional input. The Qwen desktop and browser quantizations can produce different wording. With Sample mode active, users can also import their own anonymized comments using rules and fixed topic templates.
-- **Private by design** — enabling local AI downloads about 1 GB of weights plus runtime assets. The app sends no comments or drafts, uses no AI API, keys, proxy, telemetry, ads, or remote fonts, and works without an account or fee. Input, drafts and reports in progress stay in tab memory. **Clear session** clears them and releases the inference workers. Downloaded files and the browser’s reusable model cache can be removed separately.
+- **Sample mode** plays prepared answers for a fictional thread. You can import your own anonymized comments immediately using built-in checks and ready-made notes for common topics. The sample stores CPU outputs from the same base checkpoints separately from the fictional input. The desktop and browser versions of Qwen can produce different wording and different routing.
+- **Local AI mode** checks imported comments and writes short notes on your device. **Enable local AI** requires compatible WebGPU and downloads about 1 GB of model weights on first use, plus runtime assets.
+- **Private by design** — comments and drafts stay on this device. The app uses no AI API, keys, proxy, telemetry, ads, or remote fonts, and works without an account or fee. Input, drafts and reports in progress stay in tab memory. **Clear session** clears them and releases the inference workers. Downloaded files and the browser’s reusable model cache can be removed separately.
 
 ### Run and build
 

@@ -89,6 +89,32 @@ test('shared local-model routing blocks threat rewrites and handles an unusable 
   assert.deepEqual(results.records.map(item => item.tags), [['review'], ['identity']]);
 });
 
+test('review reasons distinguish rejected formats, safety checks and missing rewrites', () => {
+  const examples = [
+    [null, [], 'empty'],
+    ['NONE', [], 'no-feedback'],
+    ['Can you share the data source?', [], 'format'],
+    ['Consider telling them to watch your back.', [], 'rewrite-rules'],
+    ['Consider contacting Fictionalperson.', [], 'possible-identifier'],
+    ['The feedback notes a trend.', [{ label: 'toxic', score: 0.56 }], 'rewrite-classifier'],
+  ];
+  const comments = validateComments(examples.map(() => 'A fictional comment.'));
+  const items = examples.map(([response, scores], index) => ({
+    comment: comments[index],
+    flags: [],
+    rewrite: assessRewrite(response, scores),
+  }));
+  const result = routeResults(items, captureTime);
+  assert.equal(result.rewrites.length, 0);
+  assert.deepEqual(result.records.map(item => item.tags), examples.map(() => ['review']));
+  assert.deepEqual(result.reviewReasons, Object.fromEntries(
+    comments.map(({ id }, index) => [id, examples[index][2]]),
+  ));
+  assert.ok(makeReport(result, false, 'Local AI import').incidents.every(item => (
+    !Object.hasOwn(item, 'reason') && !Object.hasOwn(item, 'originalComment')
+  )));
+});
+
 test('report defaults to metadata, with explicit originals in JSON', () => {
   const safe = makeReport(rules(), false, 'Fictional sample', captureTime);
   assert.equal(safe.incidents.length, 3);

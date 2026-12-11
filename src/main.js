@@ -12,16 +12,27 @@ const byId = id => document.getElementById(id);
 const ui = {
   sample: byId('load-sample'), import: byId('import'), clear: byId('clear'), enable: byId('enable-models'),
   mode: byId('mode-label'), modeDetail: byId('mode-detail'), batch: byId('batch-detail'),
+  aiHelp: byId('ai-help'), importHelp: byId('import-help'), importProcessor: byId('import-processor'),
   inbox: byId('inbox-body'), incidents: byId('incident-body'), replyCount: byId('reply-count'),
   incidentCount: byId('incident-count'), announce: byId('announce'), notice: byId('notice'),
   importDialog: byId('import-dialog'), importError: byId('import-error'), importForm: byId('import-form'),
   input: byId('input-text'), format: byId('input-format'), file: byId('input-file'), inputStatus: byId('input-status'),
   replyDialog: byId('reply-dialog'), replyQuote: byId('reply-quote'), draft: byId('draft'), replyError: byId('reply-error'),
   exportDialog: byId('export-dialog'), originals: byId('include-originals'), exportError: byId('export-error'),
+  exportHint: byId('export-hint'),
 };
 
 const drafts = new Map();
 const sampleCaptured = '2025-04-08T14:06:00.000Z';
+const reviewMessages = {
+  empty: 'The AI returned an empty restatement.',
+  'no-feedback': 'The AI found no useful feedback to restate.',
+  format: 'The AI’s restatement fell outside the one-sentence template for reply notes.',
+  'rewrite-rules': 'Built-in checks flagged the AI’s restatement.',
+  'possible-identifier': 'The AI’s restatement may contain identifying details.',
+  'rewrite-classifier': 'The AI’s second check flagged the restatement.',
+  unavailable: 'A prepared restatement is unavailable for this comment.',
+};
 let source = null;
 let result = null;
 let selectedReply = null;
@@ -64,17 +75,24 @@ function renderMode() {
     detail.textContent = modelStatus;
   } else if (sampleView) {
     detail.textContent = snapshot.entries.length
-      ? 'Fictional data · outputs generated on CPU from the same base models.'
-      : 'Fictional data · CPU-generated answers are unavailable.';
+      ? 'These prepared answers for a fictional thread came from the same base AI models.'
+      : 'The prepared answers for this fictional thread are unavailable.';
   } else if (source === 'Rules-only import') {
-    detail.textContent = 'Rules-only batch · fixed topic templates and flags.';
+    detail.textContent = 'This batch used built-in checks and ready-made notes for common topics.';
   } else if (localReady) {
-    detail.textContent = 'Toxic-BERT classification and Qwen rewriting run on this device.';
+    detail.textContent = 'Local AI checks your comments and writes short notes on this device.';
   } else {
-    detail.textContent = hasGPU
-      ? 'Try the fictional example or load the on-device models.'
-      : 'WebGPU unavailable. Try the fictional example or import with rules only.';
+    detail.textContent = 'See prepared answers for a fictional thread. Imports use built-in checks and ready-made notes.';
   }
+  ui.importHelp.textContent = localReady
+    ? 'Import your own comments now with local AI.'
+    : 'Import your own comments now with built-in rules.';
+  ui.importProcessor.textContent = localReady
+    ? 'Local AI will check your comments and write short notes on this device.'
+    : 'This batch will use built-in checks and ready-made notes for common topics.';
+  ui.aiHelp.textContent = hasGPU
+    ? 'Get AI-written notes on this device using WebGPU. First use downloads about 1 GB of models.'
+    : 'AI-written notes need a browser and device that support WebGPU. First use downloads about 1 GB of models.';
   ui.enable.hidden = !hasGPU && modelState !== 'loading';
   ui.enable.disabled = localReady || modelState === 'loading' || Boolean(activeBatch);
   const action = modelState === 'loading' ? 'Loading models…' : localReady ? 'Local AI ready' : modelState === 'failed' ? 'Retry local AI' : 'Enable local AI';
@@ -89,12 +107,16 @@ function renderResults() {
   ui.incidentCount.textContent = records;
   ui.incidentCount.setAttribute('aria-label', `${records} records`);
   const omitted = source === 'Fictional sample' && result?.missingSample > 0;
+  ui.batch.toggleAttribute('data-result', Boolean(result));
   if (activeBatch) {
     ui.batch.textContent = activeBatch.message;
   } else if (result) {
-    ui.batch.textContent = `${source} · ${result.total} ${result.total === 1 ? 'comment' : 'comments'} · ${restatements} restated · ${records} recorded`;
+    const recordedIds = new Set(result.records.map(item => item.id));
+    const both = result.rewrites.filter(item => recordedIds.has(item.id)).length;
+    const overlap = both ? ` · ${both} ${both === 1 ? 'comment' : 'comments'} in both` : '';
+    ui.batch.textContent = `${source} · ${result.total} ${result.total === 1 ? 'comment' : 'comments'} sorted · ${restatements} in Reply inbox · ${records} in Incident record${overlap}`;
   } else {
-    ui.batch.textContent = 'Load the sample to see how comments are routed.';
+    ui.batch.textContent = 'Load the sample to see where comments go.';
   }
 
   ui.inbox.innerHTML = restatements
@@ -102,19 +124,24 @@ function renderResults() {
         <li class="result-row"><div><div class="label"><span class="chip ${item.kind.toLowerCase()}">${item.kind}</span>
         ${item.rewrittenFromFlagged ? '<span class="note">Original in incident record</span>' : ''}</div>
         <p>${escapeHtml(item.text)}</p></div>
-        <button type="button" class="button secondary reply-button" data-reply="${item.id}" aria-label="Draft reply to ${item.id}">${icon('pencil')} ${drafts.has(item.id) ? 'Edit draft' : 'Reply'}</button></li>
+        <button type="button" class="button secondary reply-button" data-reply="${item.id}" aria-label="Draft reply to ${item.id}">${icon('pencil')} ${drafts.has(item.id) ? 'Edit draft' : 'Draft reply'}</button></li>
       `).join('')}</ul>`
     : empty('inbox', 'green', activeBatch ? 'Reading your batch' : result ? 'No restatements' : 'No comments yet',
       omitted ? 'CPU-generated sample answer unavailable.' : result ? 'There is no reply-ready note in this batch.' : 'Constructive feedback will appear here.');
   if (omitted && restatements) ui.inbox.insertAdjacentHTML('beforeend', '<p class="notice">Some CPU-generated sample answers are unavailable.</p>');
 
   ui.incidents.innerHTML = records
-    ? `<ul class="results-list incident-list">${result.records.map(item => `
+    ? `<ul class="results-list incident-list">${result.records.map(item => {
+      const reason = item.tags.includes('review')
+        ? reviewMessages[result.reviewReasons?.[item.id]] ?? 'This comment fell outside the topics covered by the built-in rules.'
+        : '';
+      return `
         <li class="result-row"><div><div class="label"><strong class="incident-title">${item.tags.map(tag => tags[tag]).join(' · ')}</strong><span class="note">${item.id}</span></div>
-        <span class="incident-time">${viewTime(item.timestamp)}</span></div>
-        <span class="chip ${item.severity.toLowerCase()}">${item.severity}</span></li>
-      `).join('')}</ul>
-      <div class="record-footer"><button type="button" class="button secondary" id="export">${icon('download')} Download record</button><p>Originals are hidden in this view.</p></div>`
+        <span class="incident-time">${viewTime(item.timestamp)}</span>
+        ${reason ? `<p class="review-reason">${reason}</p>` : ''}</div>
+        <span class="chip ${item.severity.toLowerCase()}">${item.severity}</span></li>`;
+    }).join('')}</ul>
+      <div class="record-footer"><button type="button" class="button secondary" id="export" aria-describedby="record-download-hint">${icon('download')} Download record</button><p id="record-download-hint">Files save to this device. Only JSON can include original comments, if you choose.</p></div>`
     : empty('lock', 'sand', 'No records yet', result
       ? 'This batch has no recorded incidents.' : 'Flagged and uncertain comments will be listed here.');
   ui.clear.disabled = !result && !activeBatch;
@@ -132,7 +159,8 @@ function setResult(next, kind) {
   ui.announce.textContent = ui.batch.textContent;
   const heading = byId('workbench-title');
   heading.focus({ preventScroll: true });
-  byId('workbench').scrollIntoView({ block: 'start' });
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  byId('workbench').scrollIntoView({ block: 'start', behavior: reduceMotion ? 'instant' : 'smooth' });
 }
 
 ui.sample.addEventListener('click', () => {
@@ -185,7 +213,7 @@ ui.clear.addEventListener('click', () => {
 
 ui.enable.addEventListener('click', async () => {
   modelState = 'loading';
-  modelStatus = 'Checking WebGPU. The model download is about 1 GB.';
+  modelStatus = 'Checking whether this device can run local AI.';
   renderMode();
   const controller = new AbortController();
   loadController = controller;
@@ -213,8 +241,8 @@ ui.enable.addEventListener('click', async () => {
     if (loadController !== controller) return;
     modelState = 'failed';
     modelStatus = hasGPU
-      ? 'Local models could not load. The fictional sample and rules are available.'
-      : 'Compatible WebGPU unavailable. The fictional sample and rules are available.';
+      ? 'Local AI could not load. You can still try the sample or import your own comments.'
+      : 'This device can still sort your comments with built-in rules. Local AI needs compatible WebGPU.';
     ui.announce.textContent = modelStatus;
   } finally {
     clearTimeout(timeout);
@@ -224,9 +252,6 @@ ui.enable.addEventListener('click', async () => {
 
 ui.import.addEventListener('click', () => {
   resetImport();
-  byId('import-processor').textContent = modelState === 'ready'
-    ? 'This batch will use Toxic-BERT, rules and the local rewriter.'
-    : 'This batch will use rules only. Enable local AI for contextual classification and rewriting.';
   ui.importDialog.showModal();
   ui.input.focus();
 });
@@ -318,7 +343,7 @@ ui.importForm.addEventListener('submit', async event => {
     modelState = 'failed';
     modelStatus = 'Local AI stopped. Retry when you are ready.';
     setResult(triageRules(comments, { captureTime }), 'Rules-only import');
-    reportStatus(ui.notice, 'Local AI stopped during this batch. The entire batch was processed with rules only.');
+    reportStatus(ui.notice, 'Local AI stopped during this batch. Built-in rules sorted all of these comments.');
   }
 });
 
@@ -361,9 +386,17 @@ byId('copy-draft').addEventListener('click', async () => {
   }
 });
 
+function renderExportHint() {
+  ui.exportHint.textContent = ui.originals.checked
+    ? 'Files save to this device. PDF contains record details only. JSON also includes original comments.'
+    : 'Files save to this device. Both formats contain record details only.';
+}
+
+ui.originals.addEventListener('change', renderExportHint);
 ui.incidents.addEventListener('click', event => {
   if (!event.target.closest('#export')) return;
   ui.originals.checked = false;
+  renderExportHint();
   reportStatus(ui.exportError, '');
   ui.exportDialog.showModal();
 });
