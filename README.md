@@ -32,6 +32,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+`npm test` runs Node unit tests for the rules. The page reports results through `role="status"` live regions and shows a visible keyboard focus outline (`:focus-visible`).
+
 The production files are in `dist/`. Vite uses a relative base, including for workers, assets, `llms.txt` and `agent.json`. The Playwright suite serves `dist/` at `/shieldinbox/`. To publish after review, place the **contents** of `dist/` (including `.nojekyll`) at the root of the publishing branch and select that branch and root in GitHub Pages settings. Put the source and license in your source branch. [GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 The app is plain JavaScript, semantic HTML and CSS with Vite. Paste one comment per line with its text hidden, or open a UTF-8 CSV with a `text` header and optional `timestamp` (ISO 8601 with timezone). Each batch accepts up to 24 comments of up to 500 characters. Source times are shown in UTC. A capture time is available separately in both export formats. jsPDF assembles the PDF in the browser.
