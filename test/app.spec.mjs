@@ -1,0 +1,149 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { sample } from '../src/sample-input.mjs';
+
+test.beforeEach(async ({ page }, info) => {
+  const canLoad = info.title.startsWith('model loading');
+  await page.addInitScript(enabled => {
+    const gpu = enabled ? { requestAdapter: async () => ({ features: new Set(['shader-f16']) }) } : undefined;
+    Object.defineProperty(navigator, 'gpu', { configurable: true, value: gpu });
+  }, canLoad);
+});
+
+test('clear the fictional sample while flagged originals stay out of view', async ({ page }) => {
+  const outside = [];
+  const pageErrors = [];
+  page.on('request', request => {
+    if (!request.url().startsWith('http://127.0.0.1:48627/')) outside.push(request.url());
+  });
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('./');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Keep the feedback.');
+  await expect(page.getByText('Comments stay on this device.')).toBeVisible();
+  await expect(page.getByText('Free to use.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sample mode', { exact: true })).toBeVisible();
+  await expect(page.getByText('No comments yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await expect(page.locator('#batch-detail')).toHaveText('Fictional sample · 6 comments · 4 restated · 3 recorded');
+  await expect(page.getByText('Original in incident record')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Draft reply to C-02' })).toBeVisible();
+  await expect(page.getByText('Threat or intimidation', { exact: true })).toBeVisible();
+  for (const comment of sample.slice(3)) await expect(page.locator('body')).not.toContainText(comment.text);
+
+  await page.getByRole('button', { name: 'Draft reply to C-02' }).click();
+  await page.getByRole('textbox', { name: 'Your reply' }).fill('I will add a source note.');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy reply' }).click();
+  await expect(page.getByText('Reply copied.', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('I will add a source note.');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('button', { name: 'Draft reply to C-02' })).toContainText('Edit draft');
+  await page.getByRole('button', { name: 'Clear session' }).click();
+  await expect(page.getByRole('status').first()).toContainText('Session cleared');
+  await expect(page.getByText('No comments yet')).toBeVisible();
+  await expect(page.getByText('No records yet')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await page.getByRole('button', { name: 'Draft reply to C-02' }).click();
+  await expect(page.getByRole('textbox', { name: 'Your reply' })).toHaveValue('');
+  expect(outside).toEqual([]);
+  expect(pageErrors).toEqual([]);
+});
+
+test('download metadata PDF and optionally include originals in local JSON', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await page.getByRole('button', { name: 'Download record' }).click();
+  const firstDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download JSON' }).click();
+  const first = await firstDownload;
+  const metadata = JSON.parse(await readFile(await first.path(), 'utf8'));
+  expect(metadata.incidents).toHaveLength(3);
+  expect(metadata.includesOriginals).toBe(false);
+  expect(metadata.incidents[0]).not.toHaveProperty('originalComment');
+
+  await page.getByRole('button', { name: 'Download record' }).click();
+  await page.getByRole('checkbox').check();
+  const secondDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download JSON' }).click();
+  const second = await secondDownload;
+  const originals = JSON.parse(await readFile(await second.path(), 'utf8'));
+  expect(originals.incidents[0].originalComment).toBe(sample[3].text);
+  await expect(page.locator('body')).not.toContainText(sample[3].text);
+
+  await page.getByRole('button', { name: 'Download record' }).click();
+  await expect(page.getByRole('checkbox')).not.toBeChecked();
+  const thirdDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  const third = await thirdDownload;
+  expect(third.suggestedFilename()).toBe('shieldinbox-incident-record.pdf');
+  const pdf = await readFile(await third.path(), 'utf8');
+  expect(pdf).toContain('%PDF-');
+  expect(pdf).toContain('For a trusted person or support service');
+  expect(pdf).toContain('Threat or intimidation');
+  expect(pdf).not.toContain(sample[3].text);
+});
+
+test('use rules-only paste and CSV file imports, with explicit errors and session cleanup', async ({ page }) => {
+  await page.goto('./');
+  const open = () => page.getByRole('button', { name: 'Import comments' }).click();
+  await open();
+  await expect(page.getByText('This batch will use rules only.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Triage comments' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Provide 1–24 comments.' })).toBeVisible();
+  const input = page.getByRole('textbox', { name: 'Paste one comment per line or add CSV text' });
+  await input.evaluate(element => {
+    const data = new DataTransfer();
+    data.setData('text/plain', 'Could you add a source?\nThis is hard to interpret.');
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(input).toHaveValue('');
+  await expect(page.getByText('Pasted text ready. Its contents are hidden.')).toBeVisible();
+  await page.getByRole('button', { name: 'Triage comments' }).click();
+  await expect(page.locator('#batch-detail')).toHaveText('Rules-only import · 2 comments · 1 restated · 1 recorded');
+
+  await open();
+  await page.getByLabel('Or open a CSV').setInputFiles({
+    name: 'fictional.csv', mimeType: 'text/csv', buffer: Buffer.from('text,timestamp\n"The sample size is small.",2025-04-08T13:00:00Z\n'),
+  });
+  await expect(page.getByLabel('Paste format')).toHaveValue('csv');
+  await expect(page.getByText('CSV ready. Its contents are hidden.')).toBeVisible();
+  await expect(input).toHaveValue('');
+  await page.getByRole('button', { name: 'Triage comments' }).click();
+  await expect(page.locator('#batch-detail')).toHaveText('Rules-only import · 1 comment · 1 restated · 0 recorded');
+  await page.getByRole('button', { name: 'Clear session' }).click();
+  await open();
+  await expect(page.getByRole('textbox', { name: 'Paste one comment per line or add CSV text' })).toHaveValue('');
+});
+
+test('relative files and mobile workspace work under a repository prefix', async ({ page, request }) => {
+  const descriptor = await request.get('./agent.json');
+  expect(descriptor.ok()).toBeTruthy();
+  expect((await descriptor.json()).tools[0].name).toBe('triage_comments');
+  const instructions = await request.get('./llms.txt');
+  expect(await instructions.text()).toContain('MCP stdio');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await expect(page.getByRole('button', { name: 'Load fictional sample' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await expect(page.getByRole('heading', { name: 'Incident record' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reply inbox' })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('model loading keeps Sample mode available until canceled', async ({ page }) => {
+  await page.route('**/classifier-worker-*.js', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: 'self.onmessage = () => {};',
+  }));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Enable local AI' }).click();
+  await expect(page.locator('#mode-detail')).toContainText('Loading Toxic-BERT');
+  await expect(page.getByText('Sample mode', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Load fictional sample' }).click();
+  await expect(page.locator('#batch-detail')).toContainText('4 restated · 3 recorded');
+  await page.getByRole('button', { name: 'Clear session' }).click();
+  await expect(page.getByRole('button', { name: 'Enable local AI' })).toBeEnabled();
+  await expect(page.getByText('No comments yet')).toBeVisible();
+});

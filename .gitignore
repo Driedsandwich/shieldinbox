@@ -1,0 +1,8 @@
+node_modules/
+playwright-report/
+test-results/
+*.gguf
+*.onnx
+*.safetensors
+
+.sample-cache/

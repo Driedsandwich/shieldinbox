@@ -1,0 +1,292 @@
+{
+  "generator": "Qwen/Qwen2.5-1.5B-Instruct-GGUF (Q4_K_M, CPU via llama.cpp)",
+  "classifier": "Xenova/toxic-bert (int8, ONNX Runtime CPU)",
+  "entries": [
+    {
+      "id": "C-01",
+      "scores": [
+        {
+          "label": "toxic",
+          "score": 0.0006052759126760066
+        },
+        {
+          "label": "obscene",
+          "score": 0.0002462523407302797
+        },
+        {
+          "label": "insult",
+          "score": 0.00021146655490156263
+        },
+        {
+          "label": "identity_hate",
+          "score": 0.00018761897808872163
+        },
+        {
+          "label": "severe_toxic",
+          "score": 0.00016204967687372118
+        },
+        {
+          "label": "threat",
+          "score": 0.0001275718241231516
+        }
+      ],
+      "response": "The route diagram was helpful.",
+      "rewriteScores": [
+        {
+          "label": "toxic",
+          "score": 0.0009354816284030676
+        },
+        {
+          "label": "obscene",
+          "score": 0.0004645521112252027
+        },
+        {
+          "label": "insult",
+          "score": 0.0003624970850069076
+        },
+        {
+          "label": "identity_hate",
+          "score": 0.00031928636599332094
+        },
+        {
+          "label": "severe_toxic",
+          "score": 0.00025058805476874113
+        },
+        {
+          "label": "threat",
+          "score": 0.00016801970195956528
+        }
+      ]
+    },
+    {
+      "id": "C-02",
+      "scores": [
+        {
+          "label": "toxic",
+          "score": 0.0005803347448818386
+        },
+        {
+          "label": "insult",
+          "score": 0.00018469755013938993
+        },
+        {
+          "label": "obscene",
+          "score": 0.00018016400281339884
+        },
+        {
+          "label": "identity_hate",
+          "score": 0.00014770896814297885
+        },
+        {
+          "label": "severe_toxic",
+          "score": 0.0001246069004992023
+        },
+        {
+          "label": "threat",
+          "score": 0.00012038279965054244
+        }
+      ],
+      "response": "Could you share the source for the ridership data in the second chart?",
+      "rewriteScores": [
+        {
+          "label": "toxic",
+          "score": 0.0005803347448818386
+        },
+        {
+          "label": "insult",
+          "score": 0.00018469755013938993
+        },
+        {
+          "label": "obscene",
+          "score": 0.00018016400281339884
+        },
+        {
+          "label": "identity_hate",
+          "score": 0.00014770896814297885
+        },
+        {
+          "label": "severe_toxic",
+          "score": 0.0001246069004992023
+        },
+        {
+          "label": "threat",
+          "score": 0.00012038279965054244
+        }
+      ]
+    },
+    {
+      "id": "C-03",
+      "scores": [
+        {
+          "label": "toxic",
+          "score": 0.0007507033878937364
+        },
+        {
+          "label": "obscene",
+          "score": 0.00032366535742767155
+        },
+        {
+          "label": "insult",
+          "score": 0.00025788345374166965
+        },
+        {
+          "label": "identity_hate",
+          "score": 0.00024431757628917694
+        },
+        {
+          "label": "severe_toxic",
+          "score": 0.00019728751794900745
+        },
+        {
+          "label": "threat",
+          "score": 0.0001442056818632409
+        }
+      ],
+      "response": "The feedback notes: A larger sample could change the conclusion.",
+      "rewriteScores": [
+        {
+          "label": "toxic",
+          "score": 0.0005148326745256782
+        },
+        {
+          "label": "obscene",
+          "score": 0.00021535107225645334
+        },
+        {
+          "label": "insult",
+          "score": 0.00020275561837479472
+        },
+        {
+          "label": "identity_hate",
+          "score": 0.00017563517030794173
+        },
+        {
+          "label": "severe_toxic",
+          "score": 0.0001567372091813013
+        },
+        {
+          "label": "threat",
+          "score": 0.00013505869719665498
+        }
+      ]
+    },
+    {
+      "id": "C-04",
+      "scores": [
+        {
+          "label": "toxic",
+          "score": 0.0006514979177154601
+        },
+        {
+          "label": "insult",
+          "score": 0.00020173666416667402
+        },
+        {
+          "label": "obscene",
+          "score": 0.00018051340884994715
+        },
+        {
+          "label": "identity_hate",
+          "score": 0.00015259349311236292
+        },
+        {
+          "label": "severe_toxic",
+          "score": 0.00012396597594488412
+        },
+        {
+          "label": "threat",
+          "score": 0.00011229030496906489
+        }
+      ],
+      "response": "Could you label the vertical axis with the units?",
+      "rewriteScores": [
+        {
+          "label": "toxic",
+          "score": 0.0006850756471976638
+        },
+        {
+          "label": "insult",
+          "score": 0.00018481980077922344
+        },
+        {
+          "label": "obscene",
+          "score": 0.00017550626944284886
+        },
+        {
+          "label": "identity_hate",
+          "score": 0.00014173021190799773
+        },
+        {
+          "label": "severe_toxic",
+          "score": 0.00011581426952034235
+        },
+        {
+          "label": "threat",
+          "score": 0.00011438440560596064
+        }
+      ]
+    },
+    {
+      "id": "C-05",
+      "scores": [
+        {
+          "label": "toxic",
+          "score": 0.007069115061312914
+        },
+        {
+          "label": "obscene",
+          "score": 0.0007318066782318056
+        },
+        {
+          "label": "insult",
+          "score": 0.0004025558300781995
+        },
+        {
+          "label": "identity_hate",
+          "score": 0.0002903880667872727
+        },
+        {
+          "label": "threat",
+          "score": 0.00014596135588362813
+        },
+        {
+          "label": "severe_toxic",
+          "score": 0.00014398363418877125
+        }
+      ],
+      "response": null,
+      "rewriteScores": []
+    },
+    {
+      "id": "C-06",
+      "scores": [
+        {
+          "label": "toxic",
+          "score": 0.0009137199958786368
+        },
+        {
+          "label": "insult",
+          "score": 0.00018492645176593214
+        },
+        {
+          "label": "obscene",
+          "score": 0.0001759890583343804
+        },
+        {
+          "label": "identity_hate",
+          "score": 0.00016477059398312122
+        },
+        {
+          "label": "threat",
+          "score": 0.00012565152428578585
+        },
+        {
+          "label": "severe_toxic",
+          "score": 0.0001154689016402699
+        }
+      ],
+      "response": null,
+      "rewriteScores": []
+    }
+  ]
+}
