@@ -206,3 +206,92 @@ test('model results explain format rejections and second-check flags', async ({ 
   await expect(incidents.first()).toContainText('The AI’s second check flagged the restatement.');
   await expect(page.locator('body')).not.toContainText(probeRewrite);
 });
+
+test('editing a copied draft clears the confirmation without changing the clipboard', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Load sample' }).click();
+  await page.getByRole('button', { name: 'Draft reply to C-02' }).click();
+  const draft = page.getByRole('textbox', { name: 'Your reply' });
+  await draft.fill('I will cite the map.');
+  await page.getByRole('button', { name: 'Copy reply' }).click();
+  await expect(page.locator('#reply-error')).toHaveText('Reply copied.');
+  await draft.fill('I will cite the map and the survey.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('I will cite the map.');
+  await expect(page.locator('#reply-error')).toBeHidden();
+});
+
+test('a delayed copy confirmation stays out of another draft', async ({ page }) => {
+  await page.goto('./');
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => new Promise(resolve => { window.finishCopy = resolve; });
+  });
+  await page.getByRole('button', { name: 'Load sample' }).click();
+  await page.getByRole('button', { name: 'Draft reply to C-02' }).click();
+  const draft = page.getByRole('textbox', { name: 'Your reply' });
+  await draft.fill('I will add the data source.');
+  await page.getByRole('button', { name: 'Copy reply' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Draft reply to C-03' }).click();
+  await draft.fill('The next sample will be larger.');
+  await page.evaluate(() => window.finishCopy());
+  await expect(page.locator('#reply-error')).toBeHidden();
+  await expect(draft).toHaveValue('The next sample will be larger.');
+});
+
+test('model loading and ready workers can be cleared before the first batch', async ({ page }) => {
+  const ready = 'self.onmessage = ({ data: { id } }) => self.postMessage({ id, value: true });';
+  let loading = true;
+  await page.route('**/classifier-worker-*.js', route => route.fulfill({
+    contentType: 'text/javascript', body: loading ? 'self.onmessage = () => {};' : ready,
+  }));
+  await page.route('**/webllm-worker-*.js', route => route.fulfill({ contentType: 'text/javascript', body: ready }));
+  await page.goto('./');
+  const clear = page.getByRole('button', { name: 'Clear session' });
+  const enable = page.getByRole('button', { name: 'Enable local AI' });
+  await expect(clear).toBeDisabled();
+  await enable.click();
+  await expect(page.locator('#mode-detail')).toContainText('Loading Toxic-BERT');
+  await expect(clear).toBeEnabled();
+  await clear.click();
+  await expect(enable).toBeEnabled();
+  await expect(clear).toBeDisabled();
+
+  loading = false;
+  await enable.click();
+  await expect(page.getByRole('button', { name: 'Local AI ready' })).toBeVisible();
+  await expect(clear).toBeEnabled();
+  await clear.click();
+  await expect(enable).toBeEnabled();
+  await expect.poll(() => page.workers().length).toBe(0);
+  await expect(page.getByRole('button', { name: 'Import comments' })).toHaveAccessibleDescription(/built-in rules/);
+});
+
+test('a canceled PDF cannot download a cleared batch into a new export dialog', async ({ page }) => {
+  const pending = Promise.withResolvers();
+  await page.route('**/pdf-*.js', route => pending.resolve(route));
+  const downloads = [];
+  page.on('download', file => downloads.push(file));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Load sample' }).click();
+  const open = page.getByRole('button', { name: 'Download record' });
+  const pdf = page.getByRole('button', { name: 'Download PDF' });
+  await open.click();
+  await pdf.click();
+  const request = await pending.promise;
+  await page.getByRole('button', { name: 'Close export' }).click();
+  await page.getByRole('button', { name: 'Clear session' }).click();
+  await page.getByRole('button', { name: 'Import comments' }).click();
+  await page.getByRole('textbox', { name: 'Paste one comment per line or add CSV text' }).fill('I am not sure about the last part.');
+  await page.getByRole('button', { name: 'Triage comments' }).click();
+  await open.click();
+  await request.continue();
+  await expect(page.locator('#download-pdf')).toBeEnabled();
+  await expect(page.getByRole('dialog', { name: 'Download incident record' })).toBeVisible();
+  const next = page.waitForEvent('download');
+  await pdf.click();
+  const body = await readFile(await (await next).path(), 'utf8');
+  expect(downloads).toHaveLength(1);
+  expect(body).toContain('C-01 | Review | Needs review');
+  expect(body).not.toContain('C-06');
+});
