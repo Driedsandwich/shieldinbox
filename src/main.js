@@ -36,6 +36,8 @@ const reviewMessages = {
 let source = null;
 let result = null;
 let selectedReply = null;
+let copyEpoch = 0;
+let exportEpoch = 0;
 let models = null;
 let loadController = null;
 let modelState = 'idle';
@@ -95,6 +97,7 @@ function renderMode() {
     : 'AI-written notes need a browser and device that support WebGPU. First use downloads about 1 GB of models.';
   ui.enable.hidden = !hasGPU && modelState !== 'loading';
   ui.enable.disabled = localReady || modelState === 'loading' || Boolean(activeBatch);
+  ui.clear.disabled = !result && !activeBatch && !localReady && modelState !== 'loading';
   const action = modelState === 'loading' ? 'Loading models…' : localReady ? 'Local AI ready' : modelState === 'failed' ? 'Retry local AI' : 'Enable local AI';
   ui.enable.innerHTML = `${icon(localReady ? 'check' : 'cpu')} ${action}`;
 }
@@ -144,7 +147,6 @@ function renderResults() {
       <div class="record-footer"><button type="button" class="button secondary" id="export" aria-describedby="record-download-hint">${icon('download')} Download record</button><p id="record-download-hint">Files save to this device. Only JSON can include original comments, if you choose.</p></div>`
     : empty('lock', 'sand', 'No records yet', result
       ? 'This batch has no recorded incidents.' : 'Flagged and uncertain comments will be listed here.');
-  ui.clear.disabled = !result && !activeBatch;
   ui.sample.disabled = Boolean(activeBatch);
   ui.import.disabled = Boolean(activeBatch);
   renderMode();
@@ -360,10 +362,13 @@ ui.inbox.addEventListener('click', event => {
 });
 
 ui.draft.addEventListener('input', () => {
+  copyEpoch += 1;
+  reportStatus(ui.replyError, '');
   if (ui.draft.value) drafts.set(selectedReply, ui.draft.value);
   else drafts.delete(selectedReply);
 });
 ui.replyDialog.addEventListener('close', () => {
+  copyEpoch += 1;
   const replyId = selectedReply;
   ui.draft.value = '';
   ui.replyQuote.textContent = '';
@@ -373,14 +378,17 @@ ui.replyDialog.addEventListener('close', () => {
 });
 
 byId('copy-draft').addEventListener('click', async () => {
+  const epoch = ++copyEpoch;
   if (!ui.draft.value.trim()) {
     reportStatus(ui.replyError, 'Write a reply before copying.');
     return;
   }
+  reportStatus(ui.replyError, '');
   try {
     await navigator.clipboard.writeText(ui.draft.value);
-    reportStatus(ui.replyError, 'Reply copied.');
+    if (epoch === copyEpoch) reportStatus(ui.replyError, 'Reply copied.');
   } catch {
+    if (epoch !== copyEpoch) return;
     ui.draft.select();
     reportStatus(ui.replyError, 'Use your keyboard or device menu to copy the selected text.');
   }
@@ -395,6 +403,7 @@ function renderExportHint() {
 ui.originals.addEventListener('change', renderExportHint);
 ui.incidents.addEventListener('click', event => {
   if (!event.target.closest('#export')) return;
+  exportEpoch += 1;
   ui.originals.checked = false;
   renderExportHint();
   reportStatus(ui.exportError, '');
@@ -414,16 +423,19 @@ byId('download-json').addEventListener('click', () => {
 
 byId('download-pdf').addEventListener('click', async event => {
   const button = event.currentTarget;
-  const report = makeReport(result, false, source);
+  const epoch = exportEpoch;
+  const createdAt = new Date().toISOString();
   button.disabled = true;
   try {
     const { downloadPdf } = await import('./pdf.js');
-    if (ui.exportDialog.open) {
-      downloadPdf(report);
+    if (ui.exportDialog.open && epoch === exportEpoch) {
+      downloadPdf(makeReport(result, false, source, createdAt));
       ui.exportDialog.close();
     }
   } catch {
-    reportStatus(ui.exportError, 'The PDF could not be created. Please try again or download JSON.');
+    if (ui.exportDialog.open && epoch === exportEpoch) {
+      reportStatus(ui.exportError, 'The PDF could not be created. Please try again or download JSON.');
+    }
   } finally {
     button.disabled = false;
   }

@@ -27,14 +27,19 @@ const topics = [
   [/\b(?:thanks|thank you|helpful|appreciat\w+)\b/i, 'Support', 'A reader appreciated your explanation.'],
 ];
 
-const timestampPattern = /^(\d{4}-\d\d-\d\d)T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/i;
+const timestampPattern = /^(\d{4}-\d\d-\d\d)T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.(\d{1,9}))?)?(?:Z|[+-]\d\d:?\d\d)$/i;
 
-function validTimestamp(value) {
-  if (typeof value !== 'string') return false;
+function utcTimestamp(value) {
+  if (typeof value !== 'string') return null;
   const match = timestampPattern.exec(value);
-  if (!match || !Number.isFinite(Date.parse(value))) return false;
+  if (!match) return null;
   const date = new Date(match[1] + 'T00:00:00Z');
-  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(match[1]);
+  if (!Number.isFinite(date.getTime()) || !date.toISOString().startsWith(match[1])) return null;
+
+  // Date handles the offset but only stores milliseconds.
+  const extra = match[2]?.slice(3) ?? '';
+  const instant = new Date(value.replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d\d)(\d\d)$/, '$1:$2'));
+  return Number.isFinite(instant.getTime()) ? instant.toISOString().replace('Z', extra + 'Z') : null;
 }
 
 function normalizeText(text) {
@@ -57,10 +62,10 @@ export function validateComments(comments) {
     }
     let timestamp = null;
     if (comment.timestamp !== undefined && comment.timestamp !== null && comment.timestamp !== '') {
-      if (!validTimestamp(comment.timestamp)) {
+      timestamp = utcTimestamp(comment.timestamp);
+      if (!timestamp) {
         throw new Error(`Comment ${index + 1} needs an ISO 8601 timestamp with a timezone.`);
       }
-      timestamp = new Date(comment.timestamp).toISOString();
     }
     return { id: `C-${String(index + 1).padStart(2, '0')}`, text: comment.text, timestamp };
   });

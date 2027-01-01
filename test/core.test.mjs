@@ -153,3 +153,20 @@ test('MCP over stdio lists and executes the shared rules tool', async () => {
     await client.close();
   }
 });
+
+test('CSV timestamps keep sub-millisecond precision through routing and export', () => {
+  const comments = parseImport([
+    'text,timestamp',
+    'That was unexpected.,2025-04-08T00:34:56.123456+02:00',
+    'I have a concern.,2025-04-08T12:34:56+0200',
+  ].join('\n'), 'csv');
+  const result = triageRules(comments, { captureTime });
+  const report = makeReport(result, false, 'Rules-only import');
+  assert.deepEqual(report.incidents.map(item => item.timestamp), [
+    '2025-04-07T22:34:56.123456Z',
+    '2025-04-08T10:34:56.000Z',
+  ]);
+  for (const timestamp of ['2025-02-30T12:34:56.123456Z', '2025-04-08T12:34:56.123456', '2025-04-08T12:34:56+0260']) {
+    assert.throws(() => validateComments([{ text: 'Hello', timestamp }]), /timezone/);
+  }
+});
